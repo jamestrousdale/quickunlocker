@@ -43,12 +43,14 @@ cmake --build windows/build --config Release
 ctest --test-dir windows/build -C Release --output-on-failure --no-tests=error
 ```
 
-| CTest target          | Scope                                                                                                                        |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `webauthn`            | Fixed valid and invalid assertions against the Windows verifier.                                                             |
-| `credential_provider` | Loads the DLL, checks COM object lifetime and verifies that no tile appears without an advised session and matching account. |
-| `setup_enrollment`    | Checks enrollment origin, fingerprint comparison and rejection of pin substitution.                                          |
-| `http_client`         | Checks UTF conversion, relay origins, and request input validation without sending network requests.                         |
+| CTest target               | Scope                                                                                                                        |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `webauthn`                 | Fixed valid and invalid assertions against the Windows verifier.                                                             |
+| `credential_provider`      | Loads the DLL, checks COM object lifetime and verifies that no tile appears without an advised session and matching account. |
+| `setup_enrollment`         | Checks enrollment origin, fingerprint comparison and rejection of pin substitution.                                          |
+| `http_client`              | Checks UTF conversion, relay origins, and request input validation without sending network requests.                         |
+| `configuration`            | Saves and reloads enrollment, then registers and removes the provider in an isolated registry.                               |
+| `credential_serialization` | Packages a synthetic password for logon and unlock and verifies that Windows can unprotect it.                               |
 
 For Windows coverage, install Ninja and LLVM x64 22 or newer alongside the
 Visual Studio C++ toolchain. The CI job uses LLVM 22.1.8. With LLVM installed

@@ -51,9 +51,14 @@ private:
 
 void Serialize(const Config& config, CREDENTIAL_PROVIDER_USAGE_SCENARIO scenario,
                CREDENTIAL_PROVIDER_CREDENTIAL_SERIALIZATION& output) {
-    const ULONG package = NegotiatePackage();
     Password password;
     LoadPassword(config.sid, password);
+    SerializeWithPassword(config, scenario, password, output);
+}
+
+void SerializeWithPassword(const Config& config, CREDENTIAL_PROVIDER_USAGE_SCENARIO scenario,
+                           Password& password, CREDENTIAL_PROVIDER_CREDENTIAL_SERIALIZATION& output) {
+    const ULONG package = NegotiatePackage();
     const ProtectedPassword protectedPassword(password);
     const auto secret = protectedPassword.View();
     const auto total = sizeof(KERB_INTERACTIVE_UNLOCK_LOGON) +

@@ -17,12 +17,33 @@ struct Release {
     void operator()(IUnknown* object) const noexcept { object->Release(); }
 };
 
+struct FreeDescriptor {
+    void operator()(CREDENTIAL_PROVIDER_FIELD_DESCRIPTOR* field) const noexcept {
+        CoTaskMemFree(field->pszLabel);
+        CoTaskMemFree(field);
+    }
+};
+
+bool VerifyFields(ICredentialProvider& provider) {
+    DWORD count = 0;
+    if (FAILED(provider.GetFieldDescriptorCount(&count))) return false;
+    bool hasLabel = false, hasIcon = false;
+    for (DWORD index = 0; index < count; ++index) {
+        CREDENTIAL_PROVIDER_FIELD_DESCRIPTOR* rawField = nullptr;
+        if (FAILED(provider.GetFieldDescriptorAt(index, &rawField)) || !rawField) return false;
+        const std::unique_ptr<CREDENTIAL_PROVIDER_FIELD_DESCRIPTOR, FreeDescriptor> field(rawField);
+        if (field->dwFieldID != index || !field->pszLabel || !*field->pszLabel) return false;
+        hasLabel |= field->cpft == CPFT_SMALL_TEXT;
+        hasIcon |= field->cpft == CPFT_TILE_IMAGE;
+    }
+    return hasLabel && hasIcon;
+}
+
 bool VerifyProvider(ICredentialProvider& provider) {
     if (provider.SetUsageScenario(CPUS_CREDUI, 0) != E_NOTIMPL) return false;
     for (const auto scenario : {CPUS_LOGON, CPUS_UNLOCK_WORKSTATION}) {
         if (FAILED(provider.SetUsageScenario(scenario, 0))) return false;
-        DWORD fields = 0;
-        if (FAILED(provider.GetFieldDescriptorCount(&fields)) || fields != 2) return false;
+        if (!VerifyFields(provider)) return false;
 
         // Without an advised LogonUI and a matching account, the provider
         // enumerates no tile and allows Windows' standard providers to proceed.

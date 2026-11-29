@@ -97,5 +97,15 @@ if(BUILD_TESTING)
     target_link_libraries(http_test PRIVATE quickunlock_common)
     add_test(NAME http_client COMMAND http_test)
 
-    set_tests_properties(webauthn credential_provider setup_enrollment http_client PROPERTIES TIMEOUT 20)
+    add_executable(config_test tests/config_test.cpp)
+    target_link_libraries(config_test PRIVATE quickunlock_common)
+    add_test(NAME configuration COMMAND config_test "${CMAKE_CURRENT_SOURCE_DIR}/tests/assertions.json")
+
+    add_executable(serialization_test tests/serialization_test.cpp credprov/serialization.cpp)
+    target_include_directories(serialization_test PRIVATE credprov)
+    target_link_libraries(serialization_test PRIVATE quickunlock_common ole32 secur32)
+    add_test(NAME credential_serialization COMMAND serialization_test)
+
+    set_tests_properties(webauthn credential_provider setup_enrollment http_client configuration
+        credential_serialization PROPERTIES TIMEOUT 20)
 endif()
