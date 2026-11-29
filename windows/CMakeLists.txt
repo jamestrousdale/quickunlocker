@@ -109,7 +109,11 @@ if(BUILD_TESTING)
     add_executable(unlock_flow_test tests/unlock_flow_test.cpp credprov/credprov.cpp credprov/serialization.cpp)
     target_include_directories(unlock_flow_test PRIVATE credprov)
     target_link_libraries(unlock_flow_test PRIVATE quickunlock_common ole32 uuid secur32 user32 gdi32)
-    add_test(NAME phone_unlock_flow COMMAND unlock_flow_test "${CMAKE_CURRENT_SOURCE_DIR}/tests/assertions.json")
+    add_test(NAME phone_unlock_flow COMMAND unlock_flow_test "${CMAKE_CURRENT_SOURCE_DIR}/tests/assertions.json" approved)
+    foreach(scenario IN ITEMS expired reenrolled removed unadvised password_unavailable)
+        add_test(NAME phone_unlock_${scenario} COMMAND unlock_flow_test "${CMAKE_CURRENT_SOURCE_DIR}/tests/assertions.json" "${scenario}")
+        set_tests_properties(phone_unlock_${scenario} PROPERTIES TIMEOUT 20)
+    endforeach()
 
     set_tests_properties(webauthn credential_provider setup_enrollment http_client configuration
         credential_serialization phone_unlock_flow PROPERTIES TIMEOUT 20)

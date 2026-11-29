@@ -53,6 +53,12 @@ ctest --test-dir windows/build -C Release --output-on-failure --no-tests=error
 | `credential_serialization` | Packages a synthetic password for logon and unlock and verifies that Windows can unprotect it.                               |
 | `phone_unlock_flow`        | Exercises a configured COM tile from pending to signed approval, then verifies that Windows gets one credential.             |
 
+The phone unlock tests also verify that an expired request starts a new
+challenge, that removing or changing enrollment prevents credential delivery,
+and that an approval arriving after LogonUI disconnects produces neither a
+notification nor a credential. If the stored password cannot be loaded, a new
+phone approval is required even after the password becomes available again.
+
 For Windows coverage, install Ninja and LLVM x64 22 or newer alongside the
 Visual Studio C++ toolchain. The CI job uses LLVM 22.1.8. With LLVM installed
 under `%ProgramFiles%\LLVM`, run this command from PowerShell:
