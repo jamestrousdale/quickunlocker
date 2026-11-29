@@ -13,6 +13,11 @@ images. It publishes the Linux image index to GitHub Container Registry and
 includes its digest in the release notes. The release Compose files reference
 that immutable digest.
 
+The workflow uploads every asset to a GitHub release draft before publishing it.
+A retry can finish an interrupted draft. For an already published release, the
+workflow checks that all expected assets are present and leaves the release and
+container tags untouched.
+
 | Release asset                | Contents or purpose                 |
 | ---------------------------- | ----------------------------------- |
 | `quickunlocker.dll`          | Windows x64 credential provider.    |
