@@ -52,4 +52,7 @@ base-branch = "master"
 create-pr = true
 
 [tool.releez.hooks]
-post-changelog = [["uv", "version", "{version}"]]
+post-changelog = [
+  ["uv", "version", "{version}"],
+  ["mise", "run", "workspace:dprint:format", "{changelog}"],
+]
