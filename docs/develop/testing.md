@@ -48,6 +48,7 @@ ctest --test-dir windows/build -C Release --output-on-failure --no-tests=error
 | `webauthn`            | Fixed valid and invalid assertions against the Windows verifier.                                                             |
 | `credential_provider` | Loads the DLL, checks COM object lifetime and verifies that no tile appears without an advised session and matching account. |
 | `setup_enrollment`    | Checks enrollment origin, fingerprint comparison and rejection of pin substitution.                                          |
+| `http_client`         | Checks UTF conversion, relay origins, and request input validation without sending network requests.                         |
 
 For Windows coverage, install Ninja and LLVM x64 22 or newer alongside the
 Visual Studio C++ toolchain. The CI job uses LLVM 22.1.8. With LLVM installed
@@ -61,11 +62,12 @@ To use another LLVM installation, pass its root directory with
 `-LlvmRoot 'C:\Tools\LLVM'`.
 
 The script runs CTest in a separate clang-cl coverage build, merges its profiles
-and writes `windows/build/coverage/coverage-cpp.lcov`. Mustard uploads Windows
-coverage as its own report. Windows patch coverage is informational, and CI
-requires a coverage upload from a successful Windows job. Python has a 100%
-changed-line coverage gate. The README badges come from successful CI runs on
-the default branch.
+and writes `windows/build/coverage/coverage-cpp.lcov`. Mustard combines the
+required `python` and `cpp` flags in one project report. The default patch check
+requires 100% coverage of changed Python lines. The Windows patch check is
+informational. The combined project check compares both flags against the latest
+verified baseline that contains both. The first successful run on the default
+branch with both flags publishes that baseline and the three README badges.
 
 ## Test against a running relay
 

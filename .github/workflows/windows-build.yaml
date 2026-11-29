@@ -47,12 +47,11 @@ jobs:
         env:
           COVERAGE_LLVM_ROOT: ${{ steps.coverage-llvm.outputs.root }}
         run: ./windows/collect-coverage.ps1 -LlvmRoot $env:COVERAGE_LLVM_ROOT
-      - uses: hotdog-werx/mustard@171f9e94181923330a53cad9691fa931ac06e08c # badge and reusable-workflow fixes
+      - uses: hotdog-werx/mustard@84601f79ef5430c96c356eaf9cabb4b4be603e7c # 0.2.1
         if: '!inputs.release-artifacts'
         with:
           mode: upload
-          name: cpp
-          config: .github/mustard-windows.yml
+          flag: cpp
           files: windows/build/coverage/coverage-cpp.lcov
           format: lcov
           shard: windows-x64

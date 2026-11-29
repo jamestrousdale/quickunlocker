@@ -1,3 +1,18 @@
 require_uploads: true
+ignore:
+  - windows/build/**
+  - windows/tests/**
+flags:
+  python: { paths: [relay/app/**], required: true }
+  cpp: { paths: [windows/**], required: true }
+coverage:
+  status:
+    patch:
+      default: { flags: [python], target: 100% }
+      cpp:
+        flags: [cpp]
+        # LogonUI and elevated setup need a Windows VM beyond hosted CTest.
+        informational: true
 badge:
   enabled: true
+  flags: [python, cpp]

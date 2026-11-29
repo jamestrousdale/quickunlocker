@@ -1,8 +1,9 @@
 # quickunlocker
 
 [![CI](https://github.com/jamestrousdale/quickunlocker/actions/workflows/ci-checks.yaml/badge.svg?branch=master)](https://github.com/jamestrousdale/quickunlocker/actions/workflows/ci-checks.yaml)
-[![Python coverage](https://raw.githubusercontent.com/jamestrousdale/quickunlocker/mustard-badges/badge.svg)](https://github.com/jamestrousdale/quickunlocker/actions/workflows/ci-checks.yaml?query=branch%3Amaster)
-[![Windows C++ coverage](https://raw.githubusercontent.com/jamestrousdale/quickunlocker/mustard-badges-3-cpp/badge.svg)](https://github.com/jamestrousdale/quickunlocker/actions/workflows/ci-checks.yaml?query=branch%3Amaster)
+[![Project coverage](https://raw.githubusercontent.com/jamestrousdale/quickunlocker/mustard-badges/badge.svg)](https://github.com/jamestrousdale/quickunlocker/actions/workflows/ci-checks.yaml?query=branch%3Amaster)
+[![Python coverage](https://raw.githubusercontent.com/jamestrousdale/quickunlocker/mustard-badges/flags/python.svg)](https://github.com/jamestrousdale/quickunlocker/actions/workflows/ci-checks.yaml?query=branch%3Amaster)
+[![Windows C++ coverage](https://raw.githubusercontent.com/jamestrousdale/quickunlocker/mustard-badges/flags/cpp.svg)](https://github.com/jamestrousdale/quickunlocker/actions/workflows/ci-checks.yaml?query=branch%3Amaster)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 Unlock a locked Windows PC (e.g. during Steam Remote Play) with a passkey on
@@ -96,12 +97,12 @@ enrollment, the full unlock flow, the long-poll wake-up, and the attacks the PC
 must reject: replayed challenge, unpinned key, key swapped under a pinned ID,
 missing UV flag, wrong origin or RP, and a tampered signature.
 
-CI reports the Python relay and gateway coverage and the Windows C++ coverage
-through Mustard. The Windows report measures the native CTest runs, including
-the verifier, the credential provider's COM entry points and the setup tool's
-enrollment checks. Secure-desktop sign-in and hardware behavior still require a
-Windows VM and a wired PC. Mustard publishes the coverage badges after a
-successful run on the default branch.
+CI combines Python and Windows C++ coverage in one Mustard project report. Both
+flags are required, and Windows coverage measures the native CTest runs,
+including the verifier, the credential provider's COM entry points and the setup
+tool's enrollment checks. Secure-desktop sign-in and hardware behavior still
+require a Windows VM and a wired PC. Mustard publishes the coverage badges after
+a successful run on the default branch.
 
 ## API
 

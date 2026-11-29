@@ -23,6 +23,9 @@ package = false
 testpaths = ["tests"]
 pythonpath = ["relay/app", "pc-sim"]
 
+[tool.coverage.run]
+branch = true
+
 [tool.ruff]
 extend = ".repolish/hotdogwerx-devkit-python/configs/ruff.toml"
 

@@ -1,7 +1,7 @@
 version: 2
 environments:
   repolish:
-    fingerprint: sha256:77d8477574bfbba8638105236d75a18d8f6e83c0ef60b8b27b14c5ba9c9d19aa
+    fingerprint: sha256:8f3c4fe478645571af4e8a830533918d5d1ba1492ad6f3da307486ee33d9f7fa
     uv_lock: |
       version = 1
       revision = 3
@@ -52,7 +52,7 @@ environments:
       [[package]]
       name = "hotdogwerx-devkit-python"
       version = "0.1.0"
-      source = { git = "https://github.com/hotdog-werx/devkit.git?subdirectory=packages%2Fdevkit-python&rev=bf98e0adc6770dd3628fcfa55d68c1d4ac550ebc#bf98e0adc6770dd3628fcfa55d68c1d4ac550ebc" }
+      source = { git = "https://github.com/hotdog-werx/devkit.git?subdirectory=packages%2Fdevkit-python&rev=61a5174b171f3041805a7aea3c294b868a20cb65#61a5174b171f3041805a7aea3c294b868a20cb65" }
       dependencies = [
           { name = "hotdogwerx-devkit-workspace" },
           { name = "repolish" },
@@ -61,7 +61,7 @@ environments:
       [[package]]
       name = "hotdogwerx-devkit-releez"
       version = "0.1.0"
-      source = { git = "https://github.com/hotdog-werx/devkit.git?subdirectory=packages%2Fdevkit-releez&rev=bf98e0adc6770dd3628fcfa55d68c1d4ac550ebc#bf98e0adc6770dd3628fcfa55d68c1d4ac550ebc" }
+      source = { git = "https://github.com/hotdog-werx/devkit.git?subdirectory=packages%2Fdevkit-releez&rev=61a5174b171f3041805a7aea3c294b868a20cb65#61a5174b171f3041805a7aea3c294b868a20cb65" }
       dependencies = [
           { name = "repolish" },
       ]
@@ -69,7 +69,7 @@ environments:
       [[package]]
       name = "hotdogwerx-devkit-workspace"
       version = "0.1.0"
-      source = { git = "https://github.com/hotdog-werx/devkit.git?subdirectory=packages%2Fdevkit-workspace&rev=bf98e0adc6770dd3628fcfa55d68c1d4ac550ebc#bf98e0adc6770dd3628fcfa55d68c1d4ac550ebc" }
+      source = { git = "https://github.com/hotdog-werx/devkit.git?subdirectory=packages%2Fdevkit-workspace&rev=61a5174b171f3041805a7aea3c294b868a20cb65#61a5174b171f3041805a7aea3c294b868a20cb65" }
       dependencies = [
           { name = "repolish" },
       ]
@@ -567,8 +567,8 @@ environments:
 
       [package.metadata]
       requires-dist = [
-          { name = "hotdogwerx-devkit-python", git = "https://github.com/hotdog-werx/devkit.git?subdirectory=packages%2Fdevkit-python&rev=bf98e0adc6770dd3628fcfa55d68c1d4ac550ebc" },
-          { name = "hotdogwerx-devkit-releez", git = "https://github.com/hotdog-werx/devkit.git?subdirectory=packages%2Fdevkit-releez&rev=bf98e0adc6770dd3628fcfa55d68c1d4ac550ebc" },
-          { name = "hotdogwerx-devkit-workspace", git = "https://github.com/hotdog-werx/devkit.git?subdirectory=packages%2Fdevkit-workspace&rev=bf98e0adc6770dd3628fcfa55d68c1d4ac550ebc" },
+          { name = "hotdogwerx-devkit-python", git = "https://github.com/hotdog-werx/devkit.git?subdirectory=packages%2Fdevkit-python&rev=61a5174b171f3041805a7aea3c294b868a20cb65" },
+          { name = "hotdogwerx-devkit-releez", git = "https://github.com/hotdog-werx/devkit.git?subdirectory=packages%2Fdevkit-releez&rev=61a5174b171f3041805a7aea3c294b868a20cb65" },
+          { name = "hotdogwerx-devkit-workspace", git = "https://github.com/hotdog-werx/devkit.git?subdirectory=packages%2Fdevkit-workspace&rev=61a5174b171f3041805a7aea3c294b868a20cb65" },
           { name = "repolish", specifier = "==1.18.1" },
       ]

@@ -17,7 +17,7 @@ $cov = Join-Path $llvm 'llvm-cov.exe'
 $build = Join-Path (Resolve-Path 'windows').Path 'build/coverage'
 
 cmake -S windows -B $build -G Ninja "-DCMAKE_CXX_COMPILER=$clang" -DCMAKE_BUILD_TYPE=Release -DQUICKUNLOCKER_COVERAGE=ON
-cmake --build $build --parallel --target webauthn_test provider_test setup_test
+cmake --build $build --parallel --target webauthn_test provider_test setup_test http_test
 
 # Distinguish profiles from different processes and modules.
 $profiles = New-Item -ItemType Directory -Path (Join-Path $build "profiles-$([guid]::NewGuid())")
@@ -41,6 +41,7 @@ $coverageArgs = @(
     '-object', (Join-Path $build 'provider_test.exe'),
     '-object', (Join-Path $build 'quickunlocker.dll'),
     '-object', (Join-Path $build 'setup_test.exe'),
+    '-object', (Join-Path $build 'http_test.exe'),
     '-sources'
 )
 $report = Join-Path $build 'coverage-cpp.lcov'

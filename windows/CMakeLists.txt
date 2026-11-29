@@ -93,5 +93,9 @@ if(BUILD_TESTING)
     target_link_libraries(setup_test PRIVATE quickunlock_setup_enrollment)
     add_test(NAME setup_enrollment COMMAND setup_test "${CMAKE_CURRENT_SOURCE_DIR}/tests/assertions.json")
 
-    set_tests_properties(webauthn credential_provider setup_enrollment PROPERTIES TIMEOUT 20)
+    add_executable(http_test tests/http_test.cpp)
+    target_link_libraries(http_test PRIVATE quickunlock_common)
+    add_test(NAME http_client COMMAND http_test)
+
+    set_tests_properties(webauthn credential_provider setup_enrollment http_client PROPERTIES TIMEOUT 20)
 endif()

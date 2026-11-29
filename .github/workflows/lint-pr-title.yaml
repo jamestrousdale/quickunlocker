@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   lint-pr-title:
-    uses: hotdog-werx/devkit/.github/workflows/__releez_lint-pr-title.yaml@bf98e0adc6770dd3628fcfa55d68c1d4ac550ebc
+    uses: hotdog-werx/devkit/.github/workflows/__releez_lint-pr-title.yaml@61a5174b171f3041805a7aea3c294b868a20cb65
     with:
       use-self-action: false
 
