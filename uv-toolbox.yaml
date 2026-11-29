@@ -1,0 +1,19 @@
+environments:
+  - name: repolish
+    requires_python: '>=3.11'
+    dependencies:
+      - repolish==1.18.1
+      - hotdogwerx-devkit-workspace
+      - hotdogwerx-devkit-python
+      - hotdogwerx-devkit-releez
+    sources:
+      hotdogwerx-devkit-workspace: &devkit
+        git: https://github.com/hotdog-werx/devkit.git
+        rev: 61a5174b171f3041805a7aea3c294b868a20cb65
+        subdirectory: packages/devkit-workspace
+      hotdogwerx-devkit-python:
+        <<: *devkit
+        subdirectory: packages/devkit-python
+      hotdogwerx-devkit-releez:
+        <<: *devkit
+        subdirectory: packages/devkit-releez
