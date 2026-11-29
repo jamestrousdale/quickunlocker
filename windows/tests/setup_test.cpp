@@ -1,5 +1,6 @@
 #include "enrollment.h"
 
+#include <algorithm>
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -36,6 +37,25 @@ int main(int argc, char** argv) {
     if (!Rejected([&] { ConfirmEnrollmentKey(pins, key, "wrong"); }) || !pins.empty()) return 1;
     ConfirmEnrollmentKey(pins, key, Fingerprint(key.spki));
     if (pins.at(key.credential) != key.spki) return 1;
+    // A user may copy a lowercase fingerprint and retry enrollment for the same key.
+    auto lowercase = Fingerprint(key.spki);
+    std::transform(lowercase.begin(), lowercase.end(), lowercase.begin(), [](char c) {
+        return c >= 'A' && c <= 'F' ? static_cast<char>(c + ('a' - 'A')) : c;
+    });
+    const auto saved = pins;
+    ConfirmEnrollmentKey(pins, key, lowercase);
+    if (pins != saved) {
+        std::cerr << "Repeating enrollment changed the pinned credentials.\n";
+        return 1;
+    }
+
+    auto unreadableKey = payload;
+    unreadableKey["spki_der"] = "AA";
+    if (!Rejected([&] { (void)ParseEnrollmentKey(unreadableKey); })) {
+        std::cerr << "An unreadable relay public key was accepted.\n";
+        return 1;
+    }
+
     pins.at(key.credential) = {0};
     if (!Rejected([&] { ConfirmEnrollmentKey(pins, key, Fingerprint(key.spki)); })) return 1;
     return 0;

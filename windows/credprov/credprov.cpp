@@ -1,4 +1,4 @@
-#include "config.h"
+#include "provider.h"
 #include "http.h"
 #include "serialization.h"
 
@@ -61,6 +61,7 @@ struct Approval {
 
 struct Attempt {
     Config config;
+    std::shared_ptr<const ProviderServices> services;
     std::atomic_bool stopped{false};
     std::mutex mutex;
     Approval approval;
@@ -95,17 +96,17 @@ void AwaitPhone(Attempt& attempt) {
     while (!attempt.stopped) {
         try {
             const Config& config = attempt.config;
-            const HttpClient relay(config.origin);
-            const auto challenge = RandomChallenge();
+            const auto relay = attempt.services->connect(config.origin);
+            const auto challenge = attempt.services->newChallenge();
             const auto until = Clock::now() + 90s;
-            const auto start = relay.Post("/api/unlock-requests", {
+            const auto start = relay->Post("/api/unlock-requests", {
                 {"pc_name", config.pcName}, {"challenge", EncodeBase64Url(challenge)},
             });
             const auto id = start.at("id").get<std::string>();
             if (!IsCapability(id)) throw std::runtime_error("Invalid unlock request ID.");
 
             while (!attempt.stopped && Clock::now() < until) {
-                const auto result = relay.Get("/api/unlock-requests/" + id + "?wait=5");
+                const auto result = relay->Get("/api/unlock-requests/" + id + "?wait=5");
                 const auto status = result.at("status").get<std::string>();
                 if (status == "pending") {
                     Sleep(250);
@@ -136,7 +137,7 @@ void AwaitPhone(Attempt& attempt) {
 }
 
 struct ThreadWork {
-    std::shared_ptr<Attempt> attempt;
+    std::function<void()> run;
     HMODULE module;
 };
 
@@ -146,12 +147,38 @@ DWORD WINAPI RunWorker(void* argument) {
         const std::unique_ptr<ThreadWork> work(static_cast<ThreadWork*>(argument));
         module = work->module;
         if (SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) {
-            AwaitPhone(*work->attempt);
+            work->run();
             CoUninitialize();
         }
     }
     FreeLibraryAndExitThread(module, 0);
 }
+
+bool StartWorker(std::function<void()> run) {
+    auto work = std::make_unique<ThreadWork>(ThreadWork{std::move(run), nullptr});
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+                            reinterpret_cast<LPCWSTR>(&objects), &work->module)) return false;
+    // The thread owns this allocation and the module reference after a successful launch.
+    auto rawWork = work.release();
+    const HANDLE thread = CreateThread(nullptr, 0, RunWorker, rawWork, 0, nullptr);
+    if (!thread) {
+        FreeLibrary(rawWork->module);
+        delete rawWork;
+        return false;
+    }
+    CloseHandle(thread);
+    return true;
+}
+
+class HttpRelay final : public PhoneRelay {
+public:
+    explicit HttpRelay(std::string_view origin) : client_(origin) {}
+    Json Post(std::string_view path, const Json& body) override { return client_.Post(path, body); }
+    Json Get(std::string_view path) override { return client_.Get(path); }
+
+private:
+    HttpClient client_;
+};
 
 class Credential final : public ICredentialProviderCredential2, private ModuleObject {
 public:
@@ -222,9 +249,9 @@ public:
         try {
             const auto approval = attempt_->Take();
             if (approval.credential.empty() || Clock::now() >= approval.until) return S_OK;
-            const auto current = LoadConfig();
+            const auto current = attempt_->services->loadConfig();
             if (!current || *current != attempt_->config) return S_OK;
-            Serialize(*current, scenario_, *output);
+            attempt_->services->serialize(*current, scenario_, *output);
             *response = CPGSR_RETURN_CREDENTIAL_FINISHED;
         } catch (...) {
             // Windows password and PIN providers remain available.
@@ -251,6 +278,7 @@ private:
 
 class Provider final : public ICredentialProvider, public ICredentialProviderSetUserArray, private ModuleObject {
 public:
+    explicit Provider(std::shared_ptr<const ProviderServices> services) : services_(std::move(services)) {}
     ~Provider() { UnAdvise(); }
 
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** result) override {
@@ -334,7 +362,7 @@ public:
         *defaultIndex = CREDENTIAL_PROVIDER_NO_DEFAULT;
         *autoLogon = FALSE;
         try {
-            const auto config = LoadConfig();
+            const auto config = services_->loadConfig();
             if (!users_ || !cookie_ || !config || config->pins.empty() || !HasUser(config->sid)) {
                 Stop();
                 return S_OK;
@@ -380,21 +408,11 @@ private:
     void Start(const Config& config) {
         auto attempt = std::make_shared<Attempt>();
         attempt->config = config;
+        attempt->services = services_;
         attempt->cookie = cookie_;
         attempt->adviseContext = context_;
         ComPtr<Credential> credential(new Credential(attempt, scenario_));
-        auto work = std::make_unique<ThreadWork>(ThreadWork{attempt, nullptr});
-        if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
-                                reinterpret_cast<LPCWSTR>(&objects), &work->module)) return;
-        // The thread owns this allocation and the module reference after a successful launch.
-        auto rawWork = work.release();
-        const HANDLE thread = CreateThread(nullptr, 0, RunWorker, rawWork, 0, nullptr);
-        if (!thread) {
-            FreeLibrary(rawWork->module);
-            delete rawWork;
-            return;
-        }
-        CloseHandle(thread);
+        if (!services_->startWorker([attempt] { AwaitPhone(*attempt); })) return;
         attempt_ = std::move(attempt);
         credential_ = std::move(credential);
     }
@@ -406,6 +424,7 @@ private:
     }
 
     std::atomic_ulong refs_{1};
+    const std::shared_ptr<const ProviderServices> services_;
     CREDENTIAL_PROVIDER_USAGE_SCENARIO scenario_ = CPUS_INVALID;
     ComPtr<ICredentialProviderUserArray> users_;
     ComPtr<IGlobalInterfaceTable> git_;
@@ -433,8 +452,16 @@ public:
     HRESULT STDMETHODCALLTYPE CreateInstance(IUnknown* outer, REFIID iid, void** result) override {
         *result = nullptr;
         if (outer) return CLASS_E_NOAGGREGATION;
-        const ComPtr<Provider> provider(new (std::nothrow) Provider());
-        return provider ? provider->QueryInterface(iid, result) : E_OUTOFMEMORY;
+        try {
+            static const auto services = std::make_shared<const ProviderServices>(ProviderServices{
+                LoadConfig, RandomChallenge,
+                [](std::string_view origin) { return std::make_unique<HttpRelay>(origin); },
+                Serialize, StartWorker,
+            });
+            return CreateProvider(services, iid, result);
+        } catch (const std::bad_alloc&) {
+            return E_OUTOFMEMORY;
+        }
     }
     HRESULT STDMETHODCALLTYPE LockServer(BOOL lock) override {
         if (lock) ++objects;
@@ -446,6 +473,12 @@ private:
     std::atomic_ulong refs_{1};
 };
 
+}
+
+HRESULT quickunlock::CreateProvider(std::shared_ptr<const ProviderServices> services, REFIID iid, void** result) {
+    *result = nullptr;
+    const ComPtr<Provider> provider(new (std::nothrow) Provider(std::move(services)));
+    return provider ? provider->QueryInterface(iid, result) : E_OUTOFMEMORY;
 }
 
 extern "C" HRESULT WINAPI DllGetClassObject(REFCLSID clsid, REFIID iid, void** result) {

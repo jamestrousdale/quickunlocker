@@ -47,6 +47,17 @@ private:
     std::wstring path_;
 };
 
+void RequireRejectedConfiguration(const Config& config, std::string_view expected) {
+    SaveConfig(config);
+    try {
+        (void)LoadConfig();
+    } catch (const std::runtime_error& error) {
+        Require(std::string_view(error.what()) == expected, "The saved enrollment failed for the wrong reason.");
+        return;
+    }
+    throw std::runtime_error("Invalid enrollment was accepted from the registry.");
+}
+
 void TestConfiguration(const Json& fixture) {
     Require(!LoadConfig(), "A fresh installation already has configuration.");
     Config config{
@@ -61,17 +72,20 @@ void TestConfiguration(const Json& fixture) {
     SaveConfig(config);
     Require(LoadConfig() == config, "Re-enrollment did not replace the previous configuration.");
 
-    // A damaged enrollment backup must not load as a usable configuration.
-    config.pins.begin()->second = {0};
+    auto invalid = config;
+    invalid.sid = L"WORKGROUP\\Jos\u00E9";
+    RequireRejectedConfiguration(invalid, "Invalid account SID.");
+
+    invalid = config;
+    invalid.username.clear();
+    RequireRejectedConfiguration(invalid, "Invalid sign-in configuration.");
+
+    invalid = config;
+    invalid.pins.begin()->second = {0};
+    RequireRejectedConfiguration(invalid, "Invalid pinned public key.");
+
     SaveConfig(config);
-    try {
-        (void)LoadConfig();
-    } catch (const std::runtime_error& error) {
-        Require(std::string_view(error.what()) == "Invalid pinned public key.",
-                "The saved enrollment failed for the wrong reason.");
-        return;
-    }
-    throw std::runtime_error("A damaged passkey was accepted from the registry.");
+    Require(LoadConfig() == config, "A valid enrollment could not be restored after a rejected configuration.");
 }
 
 void TestRegistration() {

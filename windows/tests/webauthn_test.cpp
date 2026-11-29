@@ -3,11 +3,66 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <stdexcept>
 
 using namespace quickunlock;
 
+namespace {
+
+template<class Operation>
+bool RejectsInput(Operation operation) {
+    try {
+        operation();
+    } catch (const std::runtime_error&) {
+        return true;
+    }
+    return false;
+}
+
+bool VerifyBase64Url() {
+    // RFC 4648 URL-safe alphabet and zero pad bits for a two-byte token.
+    const Bytes bytes{0xfb, 0xff};
+    if (EncodeBase64Url(bytes) != "-_8" || DecodeBase64Url("-_8") != bytes) {
+        std::cerr << "The base64url wire representation changed.\n";
+        return false;
+    }
+    if (!RejectsInput([] { (void)DecodeBase64Url("-_9"); }) ||
+        !RejectsInput([] { (void)DecodeBase64Url("-_8="); })) {
+        std::cerr << "An alternate encoding of the same token was accepted.\n";
+        return false;
+    }
+
+    return true;
+}
+
+bool VerifyJsonGuards() {
+    const auto requests = ParseJson(R"([{"id":"first"},{"id":"second"}])");
+    if (requests.at(0).at("id") != "first" || requests.at(1).at("id") != "second") {
+        std::cerr << "Repeated field names across relay records were rejected.\n";
+        return false;
+    }
+
+    // Bound the cost of untrusted relay responses, including well-formed JSON.
+    const std::string payload(65534, 'a');
+    const auto atLimit = "\"" + payload + "\"";
+    if (ParseJson(atLimit) != payload) {
+        std::cerr << "A relay response at the size limit did not round-trip.\n";
+        return false;
+    }
+    const auto oversized = "\"" + payload + "a\"";
+    const auto deeplyNested = std::string(16, '[') + "null" + std::string(16, ']');
+    if (!RejectsInput([&] { (void)ParseJson(oversized); }) ||
+        !RejectsInput([&] { (void)ParseJson(deeplyNested); })) {
+        std::cerr << "An over-limit relay response was accepted.\n";
+        return false;
+    }
+    return true;
+}
+
+}
+
 int main(int argc, char** argv) {
-    if (argc != 2) return 1;
+    if (argc != 2 || !VerifyBase64Url() || !VerifyJsonGuards()) return 1;
     const auto challenge = RandomChallenge();
     if (challenge == RandomChallenge() || DecodeBase64Url(EncodeBase64Url(challenge)) !=
         Bytes(challenge.begin(), challenge.end())) {
