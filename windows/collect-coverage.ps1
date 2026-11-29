@@ -1,5 +1,6 @@
 param(
-    [string] $LlvmRoot = (Join-Path $env:ProgramFiles 'LLVM')
+    [string] $LlvmRoot = (Join-Path $env:ProgramFiles 'LLVM'),
+    [switch] $WindowsIntegration
 )
 
 $ErrorActionPreference = 'Stop'
@@ -16,7 +17,8 @@ $profdata = Join-Path $llvm 'llvm-profdata.exe'
 $cov = Join-Path $llvm 'llvm-cov.exe'
 $build = Join-Path (Resolve-Path 'windows').Path 'build/coverage'
 
-cmake -S windows -B $build -G Ninja "-DCMAKE_CXX_COMPILER=$clang" -DCMAKE_BUILD_TYPE=Release -DQUICKUNLOCKER_COVERAGE=ON
+cmake -S windows -B $build -G Ninja "-DCMAKE_CXX_COMPILER=$clang" -DCMAKE_BUILD_TYPE=Release -DQUICKUNLOCKER_COVERAGE=ON `
+    "-DQUICKUNLOCKER_WINDOWS_INTEGRATION=$([bool] $WindowsIntegration)"
 cmake --build $build --parallel --target webauthn_test provider_test setup_test http_test config_test serialization_test unlock_flow_test
 
 # Distinguish profiles from different processes and modules.
@@ -58,7 +60,7 @@ foreach ($line in Get-Content -LiteralPath $report) {
         $coveredFiles[$source] = $true
     }
 }
-foreach ($source in @('webauthn.cpp', 'credprov.cpp', 'enrollment.cpp', 'config.cpp', 'serialization.cpp')) {
+foreach ($source in @('webauthn.cpp', 'credprov.cpp', 'enrollment.cpp', 'config.cpp', 'http.cpp', 'serialization.cpp')) {
     if (-not $coveredFiles.ContainsKey($source)) {
         throw "Native coverage has no executed lines for $source."
     }

@@ -1,8 +1,10 @@
 #include "serialization.h"
 
+#include <bcrypt.h>
 #include <ntsecapi.h>
 #include <wincred.h>
 
+#include <array>
 #include <cstdint>
 #include <iostream>
 #include <iterator>
@@ -32,16 +34,8 @@ std::wstring_view Unpack(const CREDENTIAL_PROVIDER_CREDENTIAL_SERIALIZATION& pac
             field.Length / sizeof(wchar_t)};
 }
 
-void TestSerialization(CREDENTIAL_PROVIDER_USAGE_SCENARIO scenario, KERB_LOGON_SUBMIT_TYPE expected) {
-    Config config;
-    config.domain = L"WORKGROUP";
-    config.username = L"Jos\u00E9";
-    constexpr std::wstring_view dummy = L"Quickunlocker-CTest dummy password";
-    Password password;
-    dummy.copy(password.value, dummy.size());
-
-    CREDENTIAL_PROVIDER_CREDENTIAL_SERIALIZATION packet{};
-    SerializeWithPassword(config, scenario, password, packet);
+void CheckPacket(const CREDENTIAL_PROVIDER_CREDENTIAL_SERIALIZATION& packet, const Config& config,
+                 KERB_LOGON_SUBMIT_TYPE expected, std::wstring_view dummy) {
     const std::unique_ptr<BYTE, FreeSerialization> bytes(packet.rgbSerialization);
     if (!bytes || packet.cbSerialization < sizeof(KERB_INTERACTIVE_UNLOCK_LOGON) ||
         packet.clsidCredentialProvider != ProviderId) {
@@ -66,10 +60,83 @@ void TestSerialization(CREDENTIAL_PROVIDER_USAGE_SCENARIO scenario, KERB_LOGON_S
     }
 }
 
+void TestSerialization(CREDENTIAL_PROVIDER_USAGE_SCENARIO scenario, KERB_LOGON_SUBMIT_TYPE expected) {
+    Config config;
+    config.domain = L"WORKGROUP";
+    config.username = L"Jos\u00E9";
+    constexpr std::wstring_view dummy = L"Quickunlocker-CTest dummy password";
+    Password password;
+    dummy.copy(password.value, dummy.size());
+
+    CREDENTIAL_PROVIDER_CREDENTIAL_SERIALIZATION packet{};
+    SerializeWithPassword(config, scenario, password, packet);
+    CheckPacket(packet, config, expected, dummy);
 }
 
-int main() {
+std::wstring TestSid() {
+    // A random synthetic SID keeps the LSA entry separate from real accounts and concurrent tests.
+    std::array<DWORD, 4> parts{};
+    if (BCryptGenRandom(nullptr, reinterpret_cast<PUCHAR>(parts.data()), sizeof(parts),
+                        BCRYPT_USE_SYSTEM_PREFERRED_RNG) < 0) {
+        throw std::runtime_error("Could not generate a test SID.");
+    }
+    std::wstring sid = L"S-1-5-21";
+    for (auto part : parts) sid += L"-" + std::to_wstring(part);
+    return sid;
+}
+
+void StoreAndSerialize(const Config& config, std::wstring_view dummy) {
+    Password password;
+    dummy.copy(password.value, dummy.size());
+    StorePassword(config.sid, password);
+
+    CREDENTIAL_PROVIDER_CREDENTIAL_SERIALIZATION packet{};
+    Serialize(config, CPUS_UNLOCK_WORKSTATION, packet);
+    CheckPacket(packet, config, KerbWorkstationUnlockLogon, dummy);
+}
+
+void RequireDeletedSecret(const Config& config) {
+    Password password;
     try {
+        LoadPassword(config.sid, password);
+    } catch (const std::runtime_error& error) {
+        const auto missing = "LSA operation failed: " + std::to_string(ERROR_FILE_NOT_FOUND);
+        if (error.what() == missing) return;
+        throw;
+    }
+    throw std::runtime_error("Windows still returned the synthetic password after removal.");
+}
+
+void TestLsaPasswordLifecycle() {
+    Config config;
+    config.domain = L"WORKGROUP";
+    config.username = L"Jos\u00E9";
+    config.sid = TestSid();
+    try {
+        StoreAndSerialize(config, L"Synthetic initial password \u00E9");
+        StoreAndSerialize(config, L"Rotated \u00E9");
+        DeletePassword(config.sid);
+        RequireDeletedSecret(config);
+        DeletePassword(config.sid);
+    } catch (...) {
+        try {
+            DeletePassword(config.sid);
+        } catch (const std::exception& error) {
+            std::cerr << "Could not clean up the test LSA secret: " << error.what() << '\n';
+        }
+        throw;
+    }
+}
+
+}
+
+int main(int argc, char** argv) {
+    try {
+        if (argc == 2 && std::string_view(argv[1]) == "--lsa") {
+            TestLsaPasswordLifecycle();
+            return 0;
+        }
+        if (argc != 1) return 1;
         TestSerialization(CPUS_LOGON, KerbInteractiveLogon);
         TestSerialization(CPUS_UNLOCK_WORKSTATION, KerbWorkstationUnlockLogon);
     } catch (const std::exception& error) {

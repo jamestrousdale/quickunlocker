@@ -47,6 +47,7 @@ if(QUICKUNLOCKER_COVERAGE)
     endif()
 endif()
 
+option(QUICKUNLOCKER_WINDOWS_INTEGRATION "Run integration tests that require administrative privileges" OFF)
 include(CTest)
 if(BUILD_TESTING)
     add_executable(webauthn_test tests/webauthn_test.cpp)
@@ -114,6 +115,17 @@ if(BUILD_TESTING)
         add_test(NAME phone_unlock_${scenario} COMMAND unlock_flow_test "${CMAKE_CURRENT_SOURCE_DIR}/tests/assertions.json" "${scenario}")
         set_tests_properties(phone_unlock_${scenario} PROPERTIES TIMEOUT 20)
     endforeach()
+
+    if(QUICKUNLOCKER_WINDOWS_INTEGRATION)
+        find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
+        find_program(POWERSHELL_CORE NAMES pwsh REQUIRED)
+        add_test(NAME winhttp_loopback_tls COMMAND "${POWERSHELL_CORE}" -NoProfile -NonInteractive
+            -File "${CMAKE_CURRENT_SOURCE_DIR}/tests/run-https-test.ps1"
+            -Python "${Python3_EXECUTABLE}" -TestBinary "$<TARGET_FILE:http_test>")
+        add_test(NAME lsa_password_lifecycle COMMAND serialization_test --lsa)
+        set_tests_properties(winhttp_loopback_tls PROPERTIES TIMEOUT 60)
+        set_tests_properties(lsa_password_lifecycle PROPERTIES TIMEOUT 20)
+    endif()
 
     set_tests_properties(webauthn credential_provider setup_enrollment http_client configuration
         credential_serialization phone_unlock_flow PROPERTIES TIMEOUT 20)

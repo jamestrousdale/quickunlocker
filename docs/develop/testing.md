@@ -53,6 +53,18 @@ ctest --test-dir windows/build -C Release --output-on-failure --no-tests=error
 | `credential_serialization` | Packages a synthetic password for logon and unlock and verifies that Windows can unprotect it.                               |
 | `phone_unlock_flow`        | Exercises a configured COM tile from pending to signed approval, then verifies that Windows gets one credential.             |
 
+The hosted Windows CI job also runs two administrator-level tests. To run them
+locally, enable `-DQUICKUNLOCKER_WINDOWS_INTEGRATION=ON` at CMake configure time
+and run CTest from an elevated PowerShell 7 session with Python 3.10+ available.
+
+- `winhttp_loopback_tls` uses a loopback HTTPS server to verify JSON GET and
+  POST, HTTP error handling, redirect rejection, and the response size limit. It
+  generates a temporary certificate authority and removes its root from the
+  machine trust store after the test.
+- `lsa_password_lifecycle` stores and rotates a synthetic password under a
+  random test SID, verifies that credential serialization uses the current
+  password, and checks that deletion makes the secret unavailable.
+
 The phone unlock tests also verify that an expired request starts a new
 challenge, that removing or changing enrollment prevents credential delivery,
 and that an approval arriving after LogonUI disconnects produces neither a
@@ -69,6 +81,9 @@ under `%ProgramFiles%\LLVM`, run this command from PowerShell:
 
 To use another LLVM installation, pass its root directory with
 `-LlvmRoot 'C:\Tools\LLVM'`.
+
+Pass `-WindowsIntegration` from an elevated session to include the HTTPS and LSA
+tests in the coverage report, as CI does.
 
 The script runs CTest in a separate clang-cl coverage build, merges its profiles
 and writes `windows/build/coverage/coverage-cpp.lcov`. Mustard combines the

@@ -55,9 +55,34 @@ bool CheckOrigins() {
                 "Invalid relay API path.");
 }
 
+bool CheckHttps(std::string_view origin) {
+    const HttpClient client(origin);
+    if (client.Get("/api/status") != Json{{"status", "ready"}}) {
+        std::cerr << "GET did not return the relay status.\n";
+        return false;
+    }
+    if (client.Post("/api/enroll", Json{{"pc", "lab-pc"}}) != Json{{"enrolled", true}}) {
+        std::cerr << "POST did not enroll the test PC.\n";
+        return false;
+    }
+    return Rejects([&] { (void)client.Get("/api/unavailable"); }, "Relay returned HTTP 503.") &&
+        Rejects([&] { (void)client.Get("/api/redirect"); }, "Relay returned HTTP 302.") &&
+        Rejects([&] { (void)client.Get("/api/large"); }, "Relay body is too large.");
 }
 
-int main() {
+}
+
+int main(int argc, char** argv) {
+    if (argc == 2) {
+        try {
+            return CheckHttps(argv[1]) ? 0 : 1;
+        } catch (const std::exception& error) {
+            std::cerr << error.what() << '\n';
+            return 1;
+        }
+    }
+    if (argc != 1) return 1;
+
     if (!CheckEncoding()) {
         std::cerr << "UTF conversion checks failed.\n";
         return 1;
