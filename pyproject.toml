@@ -1,7 +1,7 @@
 [project]
 name = "quickunlocker"
 description = "Phone passkey sign-in for Windows and LAN wake relay"
-version = "0.0.0.dev0"
+version = "0.1.0"
 requires-python = ">=3.13,<3.14"
 readme = "README.md"
 license = "MIT"
@@ -52,4 +52,7 @@ base-branch = "master"
 create-pr = true
 
 [tool.releez.hooks]
-post-changelog = [["uv", "version", "{version}"]]
+post-changelog = [
+  ["uv", "version", "{version}"],
+  ["mise", "run", "workspace:dprint:format", "{changelog}"],
+]
